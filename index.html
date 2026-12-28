@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmic Defender</title>
+<meta name="description" content="A top-down space shooter: five levels, five bosses and one very large mothership.">
+<meta property="og:title" content="Cosmic Defender">
+<meta property="og:description" content="A top-down space shooter you can play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="TemplateData/preview.jpg">
+<link rel="icon" href="TemplateData/icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #03060d; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #dff1ff; }
+  /* The game is made for 16:9, so it always keeps that shape */
+  #stage { position: relative; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); background: #000; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%;
+           background: #000 url("TemplateData/background.jpg") center / cover; text-align: center; }
+  #cover img { width: 56%; height: auto; }
+  #play { font: inherit; font-weight: 700; font-size: clamp(15px, 2.4vmin, 26px); letter-spacing: .14em; color: #fff; padding: .7em 2.2em; cursor: pointer;
+          background: rgba(12, 52, 104, .85); border: 2px solid #6fc3ff; border-radius: .5em; box-shadow: 0 0 24px rgba(80, 170, 255, .45); }
+  #play:hover { background: rgba(28, 92, 170, .95); }
+  #play:focus-visible, #full:focus-visible { outline: 3px solid #ffd35c; outline-offset: 3px; }
+  #loading { width: 46%; }
+  #track { height: 10px; border: 1px solid #6fc3ff; border-radius: 6px; overflow: hidden; background: rgba(0, 0, 0, .6); }
+  #bar { width: 0; height: 100%; background: #6fc3ff; }
+  #note { min-height: 1.4em; margin: .6em 0 0; font-size: clamp(12px, 2vmin, 17px); text-shadow: 0 1px 4px #000; }
+  #full { position: absolute; right: 1.2%; bottom: 2%; width: 34px; height: 34px; padding: 6px; cursor: pointer; opacity: .45;
+          background: rgba(0, 0, 0, .5); border: 1px solid #6fc3ff; border-radius: 6px; }
+  #full:hover, #full:focus-visible { opacity: 1; }
+  #full svg { display: block; width: 100%; height: 100%; }
+  #stage:fullscreen { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  #stage:fullscreen #game { position: static; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1920" height="1080" tabindex="0" aria-label="Cosmic Defender"></canvas>
+  <div id="cover">
+    <img src="TemplateData/logo.png" alt="Cosmic Defender">
+    <button id="play" type="button">PLAY</button>
+    <div id="loading" hidden><div id="track"><div id="bar"></div></div></div>
+    <p id="note" role="status"></p>
+  </div>
+  <button id="full" type="button" aria-label="Full screen" title="Full screen" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="#dff1ff" stroke-width="2.5"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>
+  </button>
+</div>
+<script>
+  const get = id => document.getElementById(id);
+  const stage = get("stage"), canvas = get("game"), cover = get("cover"), play = get("play"),
+        loading = get("loading"), bar = get("bar"), note = get("note"), full = get("full");
+
+  if (matchMedia("(hover: none) and (pointer: coarse)").matches) {
+    note.textContent = "Cosmic Defender needs a keyboard, so play it on a computer.";
+  }
+
+  function failed(message) {
+    console.error(message);
+    cover.hidden = false;
+    loading.hidden = true;
+    note.textContent = "The game couldn't start. Reload the page, or try an up-to-date Chrome, Edge, Firefox or Safari.";
+  }
+
+  // Nothing is downloaded until Play is pressed, so the page around an embedded game stays quick.
+  // The click is also what lets the browser play sound
+  play.addEventListener("click", () => {
+    play.hidden = true;
+    loading.hidden = false;
+    note.textContent = "Loading...";
+
+    const script = document.createElement("script");
+    script.src = "Build/CosmicDefender.loader.js";
+    script.onerror = () => failed("The loader could not be downloaded");
+    script.onload = () => createUnityInstance(canvas, {
+      dataUrl: "Build/CosmicDefender.data.unityweb",
+      frameworkUrl: "Build/CosmicDefender.framework.js.unityweb",
+      codeUrl: "Build/CosmicDefender.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "ArduinoBotics",
+      productName: "Cosmic Defender",
+      productVersion: "0.1",
+      matchWebGLToCanvasSize: false, // always drawn at 1920x1080 and scaled to fit, so it looks and runs the same at any size
+      autoSyncPersistentDataPath: true, // saves the high scores
+      showBanner: (message, type) => type === "error" ? failed(message) : console.warn(message)
+    }, progress => {
+      bar.style.width = 100 * progress + "%";
+      if (progress >= 0.9) note.textContent = "Starting...";
+    }).then(() => {
+      cover.hidden = true;
+      full.hidden = !document.fullscreenEnabled;
+      canvas.focus();
+    }).catch(failed);
+    document.body.appendChild(script);
+  });
+
+  canvas.addEventListener("pointerdown", () => canvas.focus());
+
+  // SPACE and the arrow keys would scroll the page
+  addEventListener("keydown", e => {
+    if (cover.hidden && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+  });
+
+  full.addEventListener("click", () => {
+    stage.requestFullscreen().catch(console.warn);
+    canvas.focus();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    full.hidden = !!document.fullscreenElement;
+    canvas.focus();
+  });
+</script>
+</body>
+</html>
