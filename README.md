@@ -2,7 +2,7 @@
 
 ![Cosmic Defender](TemplateData/preview.jpg)
 
-A top-down space shooter made in Unity. Fight through five levels, take on the boss at the end of each one, and finish inside the mothership.
+A top-down space shooter made in Unity. Fight through eight levels, take on the boss at the end of each one, and finish inside the mothership.
 
 You need a computer with a keyboard and an up-to-date Chrome, Edge, Firefox or Safari.
 
